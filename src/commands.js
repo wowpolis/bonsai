@@ -1,5 +1,8 @@
 import { basename, resolve } from 'node:path'
 import { message } from './changes.js'
+import { GuidanceError } from './model.js'
+
+const confirmations = new Set(['--yes', '-y'])
 
 const modifiers = new Map([
   ['--warn', 'warn'],
@@ -33,7 +36,7 @@ export function position(selector, total) {
 }
 
 function invalid(usage) {
-  throw new Error(`Usage: bonsai ${usage}`)
+  throw new GuidanceError('Check the arguments and options for this command.', `bonsai ${usage}`)
 }
 
 export function parse(args) {
@@ -41,24 +44,23 @@ export function parse(args) {
   const size = args.length
   if (!size) return { cmd: 'menu' }
   if (['help', '-h', '--help'].includes(cmd) && size === 1) return { cmd: 'help' }
-  if (['about', '--version', '-v'].includes(cmd) && size === 1) return { cmd: 'about' }
+  if (['version', '--version', '-v'].includes(cmd) && size === 1) return { cmd: 'version' }
   if (cmd === 'project' || cmd === 'update') {
-    const mode = b === '--keep-log' ? 'keep' : b === '--replace-log' ? 'replace' : 'auto'
+    const mode = b === '--keep' ? 'keep' : b === '--lack' ? 'replace' : 'auto'
     if (
       !a.trim() ||
       a.startsWith('-') ||
       a.includes('\0') ||
       (size !== 2 && !(cmd === 'update' && size === 3 && mode !== 'auto'))
     )
-      invalid(
-        cmd === 'project' ? 'project <folder>' : 'update <folder> [--keep-log | --replace-log]'
-      )
+      invalid(cmd === 'project' ? 'project <folder>' : 'update <folder> [--keep | --lack]')
     const folder = resolve(a)
     return { cmd, name: projectName(basename(folder)), folder, mode }
   }
   if (cmd === 'delete') {
-    if (size !== 2 && !(size === 3 && b === '--yes')) invalid('delete <project> [--yes]')
-    return { cmd, name: projectName(a), yes: b === '--yes' }
+    if (size !== 2 && !(size === 3 && confirmations.has(b)))
+      invalid('delete <project> [--yes | -y]')
+    return { cmd, name: projectName(a), yes: confirmations.has(b) }
   }
   if (cmd === 'log') {
     if (size === 2) return { cmd, name: projectName(a) }
@@ -80,11 +82,11 @@ export function parse(args) {
       return { cmd, action: a, ...selector(b), kind }
     }
     if (a === 'delete') {
-      if (size !== 3 && !(size === 4 && c === '--yes'))
-        invalid('post delete <project:number> [--yes]')
-      return { cmd, action: a, ...selector(b), yes: c === '--yes' }
+      if (size !== 3 && !(size === 4 && confirmations.has(c)))
+        invalid('post delete <project:number> [--yes | -y]')
+      return { cmd, action: a, ...selector(b), yes: confirmations.has(c) }
     }
     invalid('post <warn | info | edit | become | delete> …')
   }
-  throw new Error('Unknown command or extra argument. Run bonsai help.')
+  throw new Error('Unknown command or extra argument.')
 }

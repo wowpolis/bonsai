@@ -1,16 +1,20 @@
 #!/usr/bin/env node
+import { cancelled, formatError } from './feedback.js'
+import { GuidanceError } from './model.js'
+
 try {
   const { main } = await import('./main.js')
   await main(process.argv.slice(2))
 } catch (error) {
-  const cancelled = ['ExitPromptError', 'AbortPromptError'].includes(error?.name)
-  const reason =
-    error?.code === 'ERR_MODULE_NOT_FOUND'
-      ? 'Missing dependency. Run npm ci in the Bonsai directory.'
-      : String(error?.message ?? 'Unexpected error.').replace(
-          /[\x00-\x09\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/g,
-          ''
-        )
-  console.error(cancelled ? 'Cancelled.' : `bonsai  ${reason}`)
-  process.exitCode = cancelled ? 130 : 1
+  if (cancelled(error)) {
+    console.error('Cancelled.')
+    process.exitCode = 130
+  } else {
+    const problem =
+      error?.code === 'ERR_MODULE_NOT_FOUND'
+        ? new GuidanceError('A dependency is missing. In the Bonsai folder, run', 'npm ci')
+        : error
+    console.error(formatError(problem))
+    process.exitCode = 1
+  }
 }

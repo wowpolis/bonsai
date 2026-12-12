@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { message } from './changes.js'
-import { record } from './model.js'
+import { GuidanceError, projectArgument, record } from './model.js'
 
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/
 
@@ -91,22 +91,31 @@ function lookup(value, name, log) {
   return { name: value.name, total: value.total, revision: value.revision, changes }
 }
 
-export function failure(status, name) {
-  const arg = name.includes(' ') ? JSON.stringify(name) : name
+export function failure(status, name, folder = projectArgument(name)) {
+  const arg = projectArgument(name)
   switch (status) {
     case 'duplicate':
-      return new Error(`${name} already exists. Use bonsai update ${arg}`)
+      return new GuidanceError(`${name} is already published.`, `bonsai update ${folder}`)
     case 'missing':
-      return new Error(`${name} does not exist. Use bonsai project ${arg}`)
+      return new GuidanceError(
+        `Couldn’t find ${name}. Check the name or publish its folder.`,
+        `bonsai project ${arg}`
+      )
     case 'conflict':
-      return new Error('Project changed during this action. Review the current version and retry.')
+      return new GuidanceError(
+        `${name} changed while you were working. Review it before trying again.`,
+        `bonsai log ${arg}`
+      )
     case 'range':
-      return new Error('That post no longer exists. Check bonsai log.')
+      return new GuidanceError('That post no longer exists.', `bonsai log ${arg}`)
     case 'full':
       return new Error('This project already has 10,000 posts.')
     case 'diverged':
-      return new Error(
-        'Both changelogs changed. Use --keep-log for published posts or --replace-log for change.json.'
+      return new GuidanceError(
+        'Both logs changed. Use --keep for published posts or --lack to replace them with change.json.',
+        `bonsai log ${arg}`,
+        `bonsai update ${folder} --keep`,
+        `bonsai update ${folder} --lack`
       )
     default:
       return new Error('Unexpected database receipt. Verify the project before retrying.')

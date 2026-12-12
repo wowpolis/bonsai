@@ -5,56 +5,62 @@ import search from '@inquirer/search'
 import { client } from './rpc.js'
 import { parse, projectName } from './commands.js'
 import { message } from './changes.js'
-import { reason } from './model.js'
+import { dim, gold, mint } from './feedback.js'
+import { GuidanceError, projectArgument, reason } from './model.js'
 import pkg from '../package.json' with { type: 'json' }
 
 export const interactive = Boolean(process.stdin.isTTY && process.stdout.isTTY)
-const color = process.stdout.isTTY && process.env.TERM !== 'dumb' && !('NO_COLOR' in process.env)
-const paint = (code, text) => (color ? `\x1b[${code}m${text}\x1b[0m` : text)
-const mint = (text) => paint('38;2;133;226;185', text)
-const gold = (text) => paint('38;2;232;184;77', text)
-const dim = (text) => paint('2', text)
-export const done = (text) => console.log(`${mint('✓')}  ${text}`)
-export const title = `${mint('Bonsai')}  ${dim(pkg.version)}`
+export const done = (text) => console.log(`${mint('✓ Done')}  ${text}`)
+export const title = `${mint('Bonsai')} ${dim(pkg.version)}`
 
-export function help(about = false) {
-  console.log(`\n  ${title}\n  We build stuff.\n`)
-  if (about) return
-  console.log(`  ${mint('Projects')}
+export function help(versionOnly = false) {
+  if (versionOnly) return console.log(title)
+  console.log(`
+  ${title}
+  Run bonsai to open the menu.
+
+  ${mint('Projects')}
     bonsai project <folder>
-    bonsai update <folder> [--keep-log | --replace-log]
-    bonsai delete <project> [--yes]
+    bonsai update <folder> [--keep | --lack]
+    bonsai delete <project> [--yes | -y]
+
+    --keep   Keep the published posts.
+    --lack   Replace them with change.json. An empty list clears the log.
 
   ${mint('Changelog')}
     bonsai log [warn | info] <project>
-    bonsai post warn   <project> "message"
-    bonsai post info   <project> "message"
-    bonsai post edit   <project:number> "message"
+    bonsai post info <project> "message"
+    bonsai post warn <project> "message"
+    bonsai post edit <project:number> "message"
     bonsai post become <project:number> --warn | -w | --info | -i
-    bonsai post delete <project:number> [--yes]
+    bonsai post delete <project:number> [--yes | -y]
 
-    Select a post with CoolLib:3, CoolLib:first or CoolLib:last.
-    Example   bonsai post become CoolLib:last -w
-    Updates retain Bonsai posts when change.json is unchanged.
-    Use --keep-log for the published log or --replace-log for the folder.
+    Use Cool:3, Cool:first or Cool:last. Filtering keeps post numbers.
+    Both delete commands ask first. --yes or -y skips confirmation.
 
-  ${mint('Folder')}
+  ${mint('Try it')}
+    bonsai project Cool
+    bonsai post info Cool "Version 1.0 is here."
+    bonsai post warn Cool "Back up before upgrading."
+    bonsai log warn Cool
+
+  ${mint('Project folder')}
     sprite.png   change.json   resume.txt   github.txt
     pindex.txt   foo.py        bar.py       baz.py
 
     864 × 1156 PNG   ·   UTF-8 text   ·   Empty log []
-    change.json   [{"info":"Released"},{"warn":"Update required"}]
 
   ${mint('Environment')}
-    SUPABASE_URL   SUPABASE_SECRET_KEY
+    URL   Supabase project URL
+    KEY   Supabase secret key or legacy service_role key
 
-  ${dim('bonsai   ·   bonsai help   ·   bonsai about')}\n`)
+  ${dim('bonsai help (-h, --help)   ·   bonsai version (-v, --version)')}\n`)
 }
 
 export function printLog(current, filter) {
   const rows = current.changes.filter((x) => !filter || x.kind === filter)
   if (!rows.length) {
-    console.log(filter ? `No ${filter} posts.` : 'No posts yet.')
+    console.log(filter === 'warn' ? 'No warnings.' : filter ? 'No info posts.' : 'No posts yet.')
     return
   }
   for (const entry of rows) {
@@ -79,19 +85,32 @@ function validate(fn) {
   }
 }
 
-export function connect() {
-  const url = process.env.SUPABASE_URL?.trim()
-  const key = process.env.SUPABASE_SECRET_KEY?.trim()
-  if (!url || !key) {
-    const missing = [!url && 'SUPABASE_URL', !key && 'SUPABASE_SECRET_KEY'].filter(Boolean)
-    throw new Error(`Set ${missing.join(' and ')} in this terminal before running this command.`)
-  }
-  return client(url, key)
+export function missingSettings() {
+  return ['URL', 'KEY'].filter((name) => !process.env[name]?.trim())
 }
 
+export function connect() {
+  const missing = missingSettings()
+  if (missing.length)
+    throw new GuidanceError(
+      `Set ${missing.join(' and ')} in this terminal to connect to Supabase.`,
+      ...missing.map((name) =>
+        name === 'URL' ? 'URL  Your Supabase project URL' : 'KEY  Your Supabase secret key'
+      ),
+      'bonsai help'
+    )
+  return client(process.env.URL.trim(), process.env.KEY.trim())
+}
+
+export function confirmationRequired(name) {
+  return new GuidanceError(
+    'Deletion needs confirmation. Run in a terminal or use --yes or -y to skip the prompt.',
+    `bonsai log ${projectArgument(name)}`
+  )
+}
 
 export async function approved(current, origin, entry) {
-  if (!interactive) throw new Error('Deletion needs interactive confirmation or --yes.')
+  if (!interactive) throw confirmationRequired(current.name)
   if (entry) console.log(`  ${JSON.stringify(entry.message)}`)
   const target = entry
     ? `post #${entry.number} from ${current.name}`
@@ -140,9 +159,10 @@ export async function menu() {
     ['remove', 'Delete post'],
     ['delete', 'Delete project'],
     ['help', 'Help'],
+    ['version', 'Version'],
     ['quit', 'Exit']
   ])
-  if (action === 'quit' || action === 'help') return { cmd: action }
+  if (['quit', 'help', 'version'].includes(action)) return { cmd: action }
   if (action === 'project' || action === 'update') {
     const folder = await input({ message: 'Project folder', required: true, theme })
     return parse([action, folder.trim().replace(/^(["'])(.*)\1$/, '$2')])
@@ -183,8 +203,9 @@ export async function pickPost(log, action) {
         ...found.map((value) => {
           const text = value.message.replace(/\s+/gu, ' ')
           const preview = text.length > width ? text.slice(0, width - 1).toWellFormed() + '…' : text
-          const tag = value.kind === 'warn' ? gold('warn') : dim('info')
-          return { value, name: `#${value.number}  ${tag}  ${preview}`, short: `#${value.number}` }
+          const short = `#${value.number}`
+          const row = `${short}  ${preview}`
+          return { value, name: value.kind === 'warn' ? gold(row) : row, short }
         }),
         { value: null, name: 'Back' }
       ]

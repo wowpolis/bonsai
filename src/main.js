@@ -1,26 +1,33 @@
+import { resolve } from 'node:path'
 import { parse, position } from './commands.js'
 import { readProject } from './project.js'
 import { ConnectionError, failure } from './rpc.js'
-import { reason } from './model.js'
+import { cancelled, formatError } from './feedback.js'
 import {
   approved,
   connect,
+  confirmationRequired,
   done,
   help,
   interactive,
   menu,
+  missingSettings,
   pickPost,
   printLog,
   resolveLog,
   title
 } from './terminal.js'
 
+function folderHint(cmd) {
+  return cmd.folder === resolve(cmd.name) ? undefined : '<folder>'
+}
+
 async function execute(cmd, db, previous) {
   const deleting = cmd.cmd === 'delete' || (cmd.cmd === 'post' && cmd.action === 'delete')
   const ask = deleting && !cmd.yes
   const current =
     previous ?? (await db.read(cmd.name, cmd.cmd === 'log' || (ask && cmd.cmd === 'post')))
-  if (cmd.cmd === 'project' && current) throw failure('duplicate', cmd.name)
+  if (cmd.cmd === 'project' && current) throw failure('duplicate', cmd.name, folderHint(cmd))
   if (cmd.cmd === 'log' || cmd.cmd === 'post' || cmd.cmd === 'delete') {
     if (!current) throw failure('missing', cmd.name)
     if (cmd.cmd === 'log') return printLog(current, cmd.kind)
@@ -37,7 +44,7 @@ async function execute(cmd, db, previous) {
     const index = await db.post(cmd, current, n)
     const verb =
       cmd.action === 'become'
-        ? `set to ${cmd.kind}`
+        ? `changed to ${cmd.kind === 'warn' ? 'a warning' : 'an info post'}`
         : { add: 'added', edit: 'edited', delete: 'deleted' }[cmd.action]
     return done(`${current.name} · #${index} ${verb}.`)
   }
@@ -50,25 +57,24 @@ async function execute(cmd, db, previous) {
     if (mode === 'cancel') return console.log('Cancelled.')
     result = await db.publish(cmd.name, current, { operation: 'update', payload, mode })
   }
-  if (result === 'diverged') throw failure(result, cmd.name)
+  if (result === 'diverged') throw failure(result, cmd.name, folderHint(cmd))
   const verb = cmd.cmd === 'update' ? 'updated' : 'published'
-  done(`${cmd.name} ${verb}.${result === 'retained' ? ' Published changelog retained.' : ''}`)
+  done(`${cmd.name} ${verb}.${result === 'retained' ? ' Kept the published posts.' : ''}`)
 }
 
 export async function main(args) {
   const parsed = parse(args)
   if (parsed.cmd === 'menu' && interactive) {
-    console.log(`\n  ${title}  ·  We build stuff.\n`)
-    if (!process.env.SUPABASE_URL?.trim() || !process.env.SUPABASE_SECRET_KEY?.trim()) {
-      console.log('  Set SUPABASE_URL and SUPABASE_SECRET_KEY to manage projects.\n')
-    }
+    console.log(`\n  ${title}\n`)
+    const missing = missingSettings()
+    if (missing.length) console.log(`  Set ${missing.join(' and ')} to manage projects.\n`)
     let db
     while (true) {
       try {
         const cmd = await menu()
         if (cmd.cmd === 'quit') return
         if (!('name' in cmd)) {
-          help(cmd.cmd === 'about')
+          help(cmd.cmd === 'version')
           continue
         }
         db ??= connect()
@@ -80,19 +86,14 @@ export async function main(args) {
           if (edit.cmd === 'post') await execute(edit, db, log)
         } else await execute(cmd, db)
       } catch (error) {
-        if (
-          !(error instanceof Error) ||
-          ['ExitPromptError', 'AbortPromptError'].includes(error.name)
-        )
-          throw error
+        if (!(error instanceof Error) || cancelled(error)) throw error
         if (error instanceof ConnectionError) db = undefined
-        console.error(`bonsai  ${reason(error)}`)
+        console.error(formatError(error))
       }
       console.log()
     }
   }
-  if (!('name' in parsed)) return help(parsed.cmd === 'about')
-  if ('yes' in parsed && !parsed.yes && !interactive)
-    throw new Error('Deletion needs interactive confirmation or --yes.')
+  if (!('name' in parsed)) return help(parsed.cmd === 'version')
+  if ('yes' in parsed && !parsed.yes && !interactive) throw confirmationRequired(parsed.name)
   await execute(parsed, connect())
 }

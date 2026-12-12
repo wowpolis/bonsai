@@ -12,8 +12,9 @@
   },
   "files": ["src"],
   "scripts": {
+    "test": "node --test",
     "start": "node src/cli.js",
-    "check": "node --check src/cli.js && node src/cli.js about"
+    "check": "node --check src/cli.js && node src/cli.js version && npm test"
   },
   "dependencies": {
     "@inquirer/confirm": "7.0.0",
