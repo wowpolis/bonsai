@@ -161,5 +161,3 @@ Both commands update the other project files. Replacing the log with `[]` clears
 - Both delete commands ask for confirmation and default to **No**. For unattended use, append `--yes` to skip the prompt. Your local folder stays put.
 - If someone changes a project while you are editing it, Bonsai stops the stale write. Read the log again before choosing a post. If a connection drops during a write, check the published result before repeating it.
 - On Windows, `bonsai.cmd` runs the same command if PowerShell blocks the script launcher.
-
-**We build stuff.**
