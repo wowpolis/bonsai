@@ -1,0 +1,90 @@
+import { basename, resolve } from 'node:path'
+import { message } from './changes.js'
+
+const modifiers = new Map([
+  ['--warn', 'warn'],
+  ['-w', 'warn'],
+  ['--info', 'info'],
+  ['-i', 'info']
+])
+
+export function projectName(value) {
+  if (!/^[A-Za-z0-9][A-Za-z0-9._ -]{0,79}$/.test(value) || /[. ]$/.test(value))
+    throw new Error(
+      'Use 1–80 letters, numbers, spaces, dots, underscores or hyphens. Start with a letter or digit and end without a dot or space.'
+    )
+  return value
+}
+
+export function selector(arg) {
+  const match = /^([^:]+):(first|last|[1-9]\d*)$/.exec(arg)
+  if (!match?.[1] || !match[2])
+    throw new Error('Select a post with Project:1, Project:first or Project:last.')
+  if (Number(match[2]) > 10000) throw new Error('Post numbers range from 1 to 10,000.')
+  return { name: projectName(match[1]), selector: match[2] }
+}
+
+export function position(selector, total) {
+  if (!total) throw new Error('This changelog is empty.')
+  const n = selector === 'first' ? 1 : selector === 'last' ? total : Number(selector)
+  if (!Number.isSafeInteger(n) || n < 1 || n > total)
+    throw new Error(`Select a post from 1 to ${total}.`)
+  return n
+}
+
+function invalid(usage) {
+  throw new Error(`Usage: bonsai ${usage}`)
+}
+
+export function parse(args) {
+  const [cmd = '', a = '', b = '', c = ''] = args
+  const size = args.length
+  if (!size) return { cmd: 'menu' }
+  if (['help', '-h', '--help'].includes(cmd) && size === 1) return { cmd: 'help' }
+  if (['about', '--version', '-v'].includes(cmd) && size === 1) return { cmd: 'about' }
+  if (cmd === 'project' || cmd === 'update') {
+    const mode = b === '--keep-log' ? 'keep' : b === '--replace-log' ? 'replace' : 'auto'
+    if (
+      !a.trim() ||
+      a.startsWith('-') ||
+      a.includes('\0') ||
+      (size !== 2 && !(cmd === 'update' && size === 3 && mode !== 'auto'))
+    )
+      invalid(
+        cmd === 'project' ? 'project <folder>' : 'update <folder> [--keep-log | --replace-log]'
+      )
+    const folder = resolve(a)
+    return { cmd, name: projectName(basename(folder)), folder, mode }
+  }
+  if (cmd === 'delete') {
+    if (size !== 2 && !(size === 3 && b === '--yes')) invalid('delete <project> [--yes]')
+    return { cmd, name: projectName(a), yes: b === '--yes' }
+  }
+  if (cmd === 'log') {
+    if (size === 2) return { cmd, name: projectName(a) }
+    if (size === 3 && (a === 'warn' || a === 'info')) return { cmd, name: projectName(b), kind: a }
+    invalid('log [warn | info] <project>')
+  }
+  if (cmd === 'post') {
+    if (a === 'warn' || a === 'info') {
+      if (size !== 4) invalid('post <warn | info> <project> "message"')
+      return { cmd, action: 'add', kind: a, name: projectName(b), text: message(c) }
+    }
+    if (a === 'edit') {
+      if (size !== 4) invalid('post edit <project:number> "message"')
+      return { cmd, action: a, ...selector(b), text: message(c) }
+    }
+    if (a === 'become') {
+      const kind = modifiers.get(c)
+      if (size !== 4 || !kind) invalid('post become <project:number> --warn | -w | --info | -i')
+      return { cmd, action: a, ...selector(b), kind }
+    }
+    if (a === 'delete') {
+      if (size !== 3 && !(size === 4 && c === '--yes'))
+        invalid('post delete <project:number> [--yes]')
+      return { cmd, action: a, ...selector(b), yes: c === '--yes' }
+    }
+    invalid('post <warn | info | edit | become | delete> …')
+  }
+  throw new Error('Unknown command or extra argument. Run bonsai help.')
+}
