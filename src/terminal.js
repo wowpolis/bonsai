@@ -7,55 +7,9 @@ import { parse, projectName } from './commands.js'
 import { message } from './changes.js'
 import { dim, gold, mint } from './feedback.js'
 import { GuidanceError, projectArgument, reason } from './model.js'
-import pkg from '../package.json' with { type: 'json' }
 
 export const interactive = Boolean(process.stdin.isTTY && process.stdout.isTTY)
 export const done = (text) => console.log(`${mint('✓ Done')}  ${text}`)
-export const title = `${mint('Bonsai')} ${dim(pkg.version)}`
-
-export function help(versionOnly = false) {
-  if (versionOnly) return console.log(title)
-  console.log(`
-  ${title}
-  Run bonsai to open the menu.
-
-  ${mint('Projects')}
-    bonsai project <folder>
-    bonsai update <folder> [--keep | --lack]
-    bonsai delete <project> [--yes | -y]
-
-    --keep   Keep the published posts.
-    --lack   Replace them with change.json. An empty list clears the log.
-
-  ${mint('Changelog')}
-    bonsai log [warn | info] <project>
-    bonsai post info <project> "message"
-    bonsai post warn <project> "message"
-    bonsai post edit <project:number> "message"
-    bonsai post become <project:number> --warn | -w | --info | -i
-    bonsai post delete <project:number> [--yes | -y]
-
-    Use Cool:3, Cool:first or Cool:last. Filtering keeps post numbers.
-    Both delete commands ask first. --yes or -y skips confirmation.
-
-  ${mint('Try it')}
-    bonsai project Cool
-    bonsai post info Cool "Version 1.0 is here."
-    bonsai post warn Cool "Back up before upgrading."
-    bonsai log warn Cool
-
-  ${mint('Project folder')}
-    sprite.png   change.json   resume.txt   github.txt
-    pindex.txt   foo.py        bar.py       baz.py
-
-    864 × 1156 PNG   ·   UTF-8 text   ·   Empty log []
-
-  ${mint('Environment')}
-    URL   Supabase project URL
-    KEY   Supabase secret key or legacy service_role key
-
-  ${dim('bonsai help (-h, --help)   ·   bonsai version (-v, --version)')}\n`)
-}
 
 export function printLog(current, filter) {
   const rows = current.changes.filter((x) => !filter || x.kind === filter)
@@ -94,9 +48,6 @@ export function connect() {
   if (missing.length)
     throw new GuidanceError(
       `Set ${missing.join(' and ')} in this terminal to connect to Supabase.`,
-      ...missing.map((name) =>
-        name === 'URL' ? 'URL  Your Supabase project URL' : 'KEY  Your Supabase secret key'
-      ),
       'bonsai help'
     )
   return client(process.env.URL.trim(), process.env.KEY.trim())
@@ -158,11 +109,12 @@ export async function menu() {
     ['become', 'Change post type'],
     ['remove', 'Delete post'],
     ['delete', 'Delete project'],
+    ['doctor', 'Check connection'],
     ['help', 'Help'],
     ['version', 'Version'],
     ['quit', 'Exit']
   ])
-  if (['quit', 'help', 'version'].includes(action)) return { cmd: action }
+  if (['quit', 'help', 'version', 'doctor'].includes(action)) return { cmd: action }
   if (action === 'project' || action === 'update') {
     const folder = await input({ message: 'Project folder', required: true, theme })
     return parse([action, folder.trim().replace(/^(["'])(.*)\1$/, '$2')])
@@ -176,7 +128,7 @@ export async function menu() {
   if (action === 'delete') return parse(['delete', name])
   if (action === 'log') {
     const filter = await choose('Show', [['all', 'All posts'], ...kinds])
-    return parse(filter === 'all' ? ['log', name] : ['log', filter, name])
+    return parse(filter === 'all' ? ['log', name] : ['log', name, `--${filter}`])
   }
   if (action === 'add') return parse(['post', await choose('Post type', kinds), name, await body()])
   return { cmd: 'pick', name, action }

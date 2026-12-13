@@ -1,21 +1,21 @@
 import { resolve } from 'node:path'
 import { parse, position } from './commands.js'
 import { readProject } from './project.js'
-import { ConnectionError, failure } from './rpc.js'
+import { ConnectionError } from './connection.js'
+import { failure } from './rpc.js'
 import { cancelled, formatError } from './feedback.js'
+import { help, title } from './help.js'
 import {
   approved,
   connect,
   confirmationRequired,
   done,
-  help,
   interactive,
   menu,
   missingSettings,
   pickPost,
   printLog,
-  resolveLog,
-  title
+  resolveLog
 } from './terminal.js'
 
 function folderHint(cmd) {
@@ -23,6 +23,10 @@ function folderHint(cmd) {
 }
 
 async function execute(cmd, db, previous) {
+  if (cmd.cmd === 'doctor') {
+    await db.check()
+    return done(`Connected to ${db.origin}. Project lookup works.`)
+  }
   const deleting = cmd.cmd === 'delete' || (cmd.cmd === 'post' && cmd.action === 'delete')
   const ask = deleting && !cmd.yes
   const current =
@@ -73,12 +77,12 @@ export async function main(args) {
       try {
         const cmd = await menu()
         if (cmd.cmd === 'quit') return
-        if (!('name' in cmd)) {
+        if (cmd.cmd === 'help' || cmd.cmd === 'version') {
           help(cmd.cmd === 'version')
           continue
         }
         db ??= connect()
-        console.log(`  ${db.origin}`)
+        if (cmd.cmd !== 'doctor') console.log(`  ${db.origin}`)
         if (cmd.cmd === 'pick') {
           const log = await db.read(cmd.name, true)
           if (!log) throw failure('missing', cmd.name)
@@ -93,7 +97,7 @@ export async function main(args) {
       console.log()
     }
   }
-  if (!('name' in parsed)) return help(parsed.cmd === 'version')
+  if (['menu', 'help', 'version'].includes(parsed.cmd)) return help(parsed.cmd === 'version')
   if ('yes' in parsed && !parsed.yes && !interactive) throw confirmationRequired(parsed.name)
   await execute(parsed, connect())
 }

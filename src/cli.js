@@ -12,7 +12,7 @@ try {
   } else {
     const problem =
       error?.code === 'ERR_MODULE_NOT_FOUND'
-        ? new GuidanceError('A dependency is missing. In the Bonsai folder, run', 'npm ci')
+        ? new GuidanceError('A dependency is missing. Install it from the Bonsai folder.', 'npm ci')
         : error
     console.error(formatError(problem))
     process.exitCode = 1

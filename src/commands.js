@@ -45,6 +45,7 @@ export function parse(args) {
   if (!size) return { cmd: 'menu' }
   if (['help', '-h', '--help'].includes(cmd) && size === 1) return { cmd: 'help' }
   if (['version', '--version', '-v'].includes(cmd) && size === 1) return { cmd: 'version' }
+  if (cmd === 'doctor' && size === 1) return { cmd }
   if (cmd === 'project' || cmd === 'update') {
     const mode = b === '--keep' ? 'keep' : b === '--lack' ? 'replace' : 'auto'
     if (
@@ -53,19 +54,29 @@ export function parse(args) {
       a.includes('\0') ||
       (size !== 2 && !(cmd === 'update' && size === 3 && mode !== 'auto'))
     )
-      invalid(cmd === 'project' ? 'project <folder>' : 'update <folder> [--keep | --lack]')
+      throw new GuidanceError(
+        cmd === 'project'
+          ? 'Choose one folder to publish.'
+          : 'Choose one folder and at most one of --keep or --lack.',
+        `bonsai ${cmd} <folder>`
+      )
     const folder = resolve(a)
     return { cmd, name: projectName(basename(folder)), folder, mode }
   }
   if (cmd === 'delete') {
-    if (size !== 2 && !(size === 3 && confirmations.has(b)))
-      invalid('delete <project> [--yes | -y]')
+    if (size !== 2 && !(size === 3 && confirmations.has(b))) invalid('delete <project>')
     return { cmd, name: projectName(a), yes: confirmations.has(b) }
   }
   if (cmd === 'log') {
-    if (size === 2) return { cmd, name: projectName(a) }
-    if (size === 3 && (a === 'warn' || a === 'info')) return { cmd, name: projectName(b), kind: a }
-    invalid('log [warn | info] <project>')
+    const kind = modifiers.get(b)
+    if (!a || a.startsWith('-') || (size !== 2 && !(size === 3 && kind)))
+      throw new GuidanceError(
+        'Put one filter after the project name, or leave it off for all posts.',
+        'bonsai log Loramipsum',
+        'bonsai log Loramipsum --warn',
+        'bonsai log Loramipsum --info'
+      )
+    return { cmd, name: projectName(a), kind }
   }
   if (cmd === 'post') {
     if (a === 'warn' || a === 'info') {
@@ -83,7 +94,7 @@ export function parse(args) {
     }
     if (a === 'delete') {
       if (size !== 3 && !(size === 4 && confirmations.has(c)))
-        invalid('post delete <project:number> [--yes | -y]')
+        invalid('post delete <project:number>')
       return { cmd, action: a, ...selector(b), yes: confirmations.has(c) }
     }
     invalid('post <warn | info | edit | become | delete> …')

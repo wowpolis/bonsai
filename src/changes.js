@@ -60,7 +60,10 @@ export function parseChanges(text) {
         fail(reason(error))
       }
       if (entries.length > 10000) fail('maximum 10,000 entries')
-      if (peek() !== '}') take(',')
+      if (peek() !== '}') {
+        take(',')
+        if (peek() === '}') fail('remove the trailing comma')
+      }
     }
     take('}')
   }
@@ -70,7 +73,10 @@ export function parseChanges(text) {
       const before = entries.length
       object()
       if (before === entries.length) fail('empty changelog entry')
-      if (peek() !== ']') take(',')
+      if (peek() !== ']') {
+        take(',')
+        if (peek() === ']') fail('remove the trailing comma')
+      }
     }
     take(']')
   } else object()

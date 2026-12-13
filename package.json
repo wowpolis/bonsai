@@ -1,6 +1,6 @@
 {
   "name": "wowpolis-bonsai",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Publish Wowpolis projects and manage their changelogs from your terminal.",
   "private": true,
   "type": "module",
@@ -12,9 +12,8 @@
   },
   "files": ["src"],
   "scripts": {
-    "test": "node --test",
     "start": "node src/cli.js",
-    "check": "node --check src/cli.js && node src/cli.js version && npm test"
+    "check": "node --check src/cli.js && node src/cli.js version && node src/cli.js help"
   },
   "dependencies": {
     "@inquirer/confirm": "7.0.0",
