@@ -1,11 +1,11 @@
-import pkg from '../package.json' with { type: 'json' }
+import { version } from './runtime.js'
 import { blue, bold, dim, italic, magenta, mint, purple, rule, white, yellow } from './feedback.js'
 
 export const title = mint(bold('Bonsai'))
 
-const filters = '--warn (w) | --info (i)'
-const yes = '--yes (y)'
-const example = 'Loramipsum'
+const filters = '--warn (-w) | --info (-i)'
+const yes = '--yes (-y)'
+const example = 'Cool'
 
 function commands(rows) {
   const verbWidth = Math.max(...rows.map(([verb]) => verb.length))
@@ -30,11 +30,12 @@ function note(label, text) {
 }
 
 export function help(versionOnly = false) {
-  if (versionOnly) return console.log(pkg.version)
+  if (versionOnly) return console.log(version)
   const sections = [
     section('Bonsai', [
       note(`${bold('bonsai')}        `, 'Open the menu.'),
-      note(`${bold('bonsai')} doctor `, 'Check the connection without writing anything.'),
+      note(`${bold('bonsai')} welcome`, 'Check your setup.'),
+      note(`${bold('bonsai')} doctor `, 'Check the Supabase connection.'),
       note(`${bold('bonsai')} help   `, 'Show this guide. Also -h or --help.'),
       note(`${bold('bonsai')} version`, 'Print the version. Also -v or --version.')
     ]),

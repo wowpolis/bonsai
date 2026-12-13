@@ -3,6 +3,8 @@ import { cancelled, formatError } from './feedback.js'
 import { GuidanceError } from './model.js'
 
 try {
+  const { checkRuntime } = await import('./runtime.js')
+  checkRuntime()
   const { main } = await import('./main.js')
   await main(process.argv.slice(2))
 } catch (error) {

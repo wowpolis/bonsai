@@ -45,7 +45,10 @@ export function parse(args) {
   if (!size) return { cmd: 'menu' }
   if (['help', '-h', '--help'].includes(cmd) && size === 1) return { cmd: 'help' }
   if (['version', '--version', '-v'].includes(cmd) && size === 1) return { cmd: 'version' }
-  if (cmd === 'doctor' && size === 1) return { cmd }
+  if (cmd === 'welcome' || cmd === 'doctor') {
+    if (size !== 1) throw new GuidanceError(`Run bonsai ${cmd} on its own.`, `bonsai ${cmd}`)
+    return { cmd }
+  }
   if (cmd === 'project' || cmd === 'update') {
     const mode = b === '--keep' ? 'keep' : b === '--lack' ? 'replace' : 'auto'
     if (
@@ -72,9 +75,9 @@ export function parse(args) {
     if (!a || a.startsWith('-') || (size !== 2 && !(size === 3 && kind)))
       throw new GuidanceError(
         'Put one filter after the project name, or leave it off for all posts.',
-        'bonsai log Loramipsum',
-        'bonsai log Loramipsum --warn',
-        'bonsai log Loramipsum --info'
+        'bonsai log Cool',
+        'bonsai log Cool --warn',
+        'bonsai log Cool --info'
       )
     return { cmd, name: projectName(a), kind }
   }

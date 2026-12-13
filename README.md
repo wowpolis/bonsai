@@ -1,16 +1,16 @@
-# Bonsai 1.1
+# Bonsai
 
 **A folder for the project. A number for the post. A perfectly good reason to count from one.**
 
-Bonsai publishes Wowland projects on Wowpolis. Give it a folder and it takes care of the sprite, description, links, Python examples and changelog. If all you forgot was a period in the third post, you can fix the third post.
+Bonsai is a small Node.js CLI for publishing Wowland projects on Wowpolis. Give it a folder and it takes care of the sprite, description, links, Python examples and changelog. If all you forgot was a period in the third post, you can fix the third post.
 
-Building another site? You can use Bonsai there too. Your site needs the same Supabase functions and a way to display the published projects. The Wowpolis source includes the database setup.
+We built Bonsai for Wowpolis. You can use it with another site, too. Your site needs a way to display the projects and three Supabase functions (`bonsai_read`, `bonsai_publish` and `bonsai_post`). The Wowpolis source includes all three in `supabase/setup.sql`.
 
-[Get started](#get-started) · [The project folder](#the-project-folder) · [The three snippets](#the-three-snippets) · [A first release](#a-first-release) · [Work with posts](#work-with-posts) · [Update a project](#update-a-project) · [Delete carefully](#delete-carefully) · [Troubleshooting](#troubleshooting)
+[Get started](#get-started) · [A quick example](#a-quick-example) · [The project folder](#the-project-folder) · [Work with posts](#work-with-posts) · [Update a project](#update-a-project) · [Reference](#reference) · [Good to know](#good-to-know)
 
 ## Get started
 
-Use Node.js 24.15 or a newer 24.x release. In the Bonsai folder, run each command once.
+In the Bonsai folder, run each command once. Keep the folder around. The link points to it.
 
 ```sh
 npm ci
@@ -20,247 +20,268 @@ npm ci
 npm link
 ```
 
-Keep the folder around. The link points to it. If you linked a previous copy, run `npm link` from this one to switch over.
+Set two environment variables in your terminal. `URL` is your Supabase project URL. `KEY` is its secret key (`sb_secret_…`).
+
+> [!IMPORTANT]
+> Other tools may use those names too. Give Bonsai its own terminal and keep the key out of your files.
+
+Check your setup in one go.
 
 ```sh
-bonsai version
+bonsai welcome
 ```
 
-You should see `1.1.0`. Use `-v` or `--version` for the same answer.
+## A quick example
+
+Suppose you have a folder called `Cool` with [these eight files](#the-project-folder) and `[]` in `change.json`. From the directory containing `Cool`, run these in order.
 
 ```sh
-bonsai help
-```
-
-Help also answers to `-h` and `--help`. Both help and version work offline.
-
-```sh
-bonsai
-```
-
-That opens the menu. Move with the arrow keys, press Enter to choose and use Ctrl+C to quit. On Windows, try `bonsai.cmd` if PowerShell blocks the script launcher.
-
-### Connect Supabase
-
-In the Supabase project your site uses, enable the Data API and include `public` in **Exposed schemas**. Leave the `wowpolis` tables in their own unexposed schema. In the SQL Editor, run the complete `Wowpolis/supabase/setup.sql` from the website archive. This installs the functions and asks the API to refresh its schema cache.
-
-Set two strings in the terminal where you run Bonsai.
-
-| Name | Value |
-|---|---|
-| `URL` | Your project origin, such as `https://your-project.supabase.co`. Leave off `/rest/v1`. |
-| `KEY` | A secret key from that project, starting with `sb_secret_`. |
-
-Use a dedicated shell. These short names may mean something else to other tools. Keep the secret out of the website, project files and command history. The site uses its own publishable key.
-
-In Bash, replace the example origin with yours. Paste the secret at the hidden prompt and press Enter.
-
-```bash
-export URL="https://your-project.supabase.co"
-```
-
-```bash
-read -rs -p "Supabase secret key: " KEY
-printf '\n'
-export KEY
-```
-
-Already set both? Go straight to the connection check.
-
-```sh
-bonsai doctor
-```
-
-This checks the same project lookup that starts a publish. It works on an empty database once setup is complete. It never writes a project or tests a write.
-
-## The project folder
-
-Our example folder is called `Loramipsum`. That becomes the project name. Here’s the whole packing list.
-
-| File | What goes in it |
-|---|---|
-| `sprite.png` | A still PNG, ideally 864 × 1156 pixels, with transparent margins |
-| `change.json` | Your starting posts. Use `[]` for a clean slate. |
-| `resume.txt` | The description beside the sprite |
-| `github.txt` | One repository URL, such as `https://github.com/Wowpolis/Loramipsum` |
-| `pindex.txt` | One package URL, such as `https://pypi.org/project/loramipsum/` |
-| `foo.py` | The first snippet |
-| `bar.py` | The second snippet |
-| `baz.py` | The third snippet |
-
-Save text as UTF-8. Bonsai centers the artwork and makes the thumbnail. The PyPI link supplies the package name in the installation command.
-
-## The three snippets
-
-Yes, really call them **foo.py**, **bar.py** and **baz.py**. Those are the filenames Bonsai opens, in that order. Readers see the code. Bonsai treats it as text and never runs it.
-
-Suppose Loramipsum generates placeholder copy. Here are three little examples for our imaginary package.
-
-**foo.py** gives you a sentence.
-
-```python
-from loramipsum import sentence
-
-print(sentence())
-```
-
-**bar.py** fills a paragraph.
-
-```python
-from loramipsum import paragraph
-
-print(paragraph(sentences=3))
-```
-
-**baz.py** saves the copy for later.
-
-```python
-from pathlib import Path
-from loramipsum import paragraph
-
-Path("draft.txt").write_text(paragraph(), encoding="utf-8")
-```
-
-## A first release
-
-Start with `[]` in `change.json`. From the directory containing the folder, run these in order.
-
-```sh
-bonsai project Loramipsum
+bonsai project Cool
 ```
 
 ```sh
-bonsai post info Loramipsum "Version 1.0 is here."
+bonsai post info Cool "Lorem ipsum dolor sit amet."
 ```
 
 ```sh
-bonsai post info Loramipsum "Added paragraph lengths."
+bonsai post info Cool "Consectetur adipiscing elit."
 ```
 
 ```sh
-bonsai post warn Loramipsum "Save your draft before upgrading."
+bonsai post warn Cool "Sed do eiusmod tempor"
 ```
 
 ```sh
-bonsai log Loramipsum --warn
+bonsai log Cool -w
 ```
 
 You get one line.
 
 ```text
-#3 "Save your draft before upgrading."
+#3 "Sed do eiusmod tempor"
 ```
 
 Where did the first two posts go? Nowhere. You asked for warnings. The number belongs to the post in the full changelog.
 
-### Start with posts in the folder
+And there’s that missing period.
 
-Prefer to write everything before publishing? Put this in `change.json` instead of starting with `[]` and adding the same posts twice.
+```sh
+bonsai post edit Cool:3 "Sed do eiusmod tempor."
+```
+
+```sh
+bonsai log Cool
+```
+
+```text
+#1 "Lorem ipsum dolor sit amet."
+#2 "Consectetur adipiscing elit."
+#3 "Sed do eiusmod tempor."
+```
+
+The third post is still a warning. Only the wording changed.
+
+## The project folder
+
+The folder name becomes the project name. Here’s what goes inside `Cool`.
+
+| File | What goes in it |
+|---|---|
+| `sprite.png` | A still PNG, ideally 864 × 1156 pixels, with transparent margins |
+| `resume.txt` | The description beside the sprite |
+| `github.txt` | `https://github.com/cool/library` |
+| `pindex.txt` | `https://pypi.org/project/cool-library/` |
+| `foo.py` | The first Python example |
+| `bar.py` | The second Python example |
+| `baz.py` | The third Python example |
+| `change.json` | The starting changelog. Use `[]` to start empty. |
+
+Save text as UTF-8. Each link gets a file to itself. The folder gives you the heading **Cool**. The PyPI link gives you `pip install cool-library`.
+
+Bonsai trims the transparent margins, centers the artwork and makes a thumbnail.
+
+### Yes, really call it foo.py
+
+`foo.py`, `bar.py` and `baz.py` are the exact filenames Bonsai looks for, in that order. All three are required.
+
+| File | Example contents |
+|---|---|
+| `foo.py` | `print("Hello World")` |
+| `bar.py` | `print(37 + 42)` |
+| `baz.py` | `print(Apple)` |
+
+Already have `print(Apple)` in `apple.py`? Rename the file to `baz.py` to put it third. For first or second, use `foo.py` or `bar.py`. Leave it as `apple.py` and Bonsai won’t pick it up.
+
+Bonsai reads the snippets as text and never runs them. What `Apple` means is between you and Python.
+
+### Start with a few posts
+
+Pick one of these for `change.json`.
+
+**Nothing to announce yet?** An empty array starts you off with no posts. Your first one will be #1.
+
+```json
+[]
+```
+
+**Just the one?**
 
 ```json
 [
-  { "info": "Version 1.0 is here." },
-  { "info": "Added paragraph lengths." },
-  { "warn": "Save your draft before upgrading." }
+  { "info": "Lorem ipsum dolor sit amet." }
 ]
 ```
 
+**A word of warning?**
+
+```json
+[
+  { "warn": "Duis aute irure dolor in reprehenderit." }
+]
+```
+
+**Prefer to write all three before publishing?** This gives you the same log as the quick example, period included. You can skip the post commands.
+
+```json
+[
+  { "info": "Lorem ipsum dolor sit amet." },
+  { "info": "Consectetur adipiscing elit." },
+  { "warn": "Sed do eiusmod tempor." }
+]
+```
+
+Use one object per post. The array keeps them in order and lets you use `info` or `warn` as often as you like.
+
 ## Work with posts
 
-In 1.1 the filter comes **after** the project. Use `--warn` or `-w` for warnings, `--info` or `-i` for information. Leave it off to see everything.
+Put the project name on the left and the post you want on the right.
+
+| Selector | Selects |
+|---|---|
+| `Cool:1` | The first post |
+| `Cool:first` | Also the first post |
+| `Cool:3` | The third post |
+| `Cool:last` | The last post when the command runs |
+
+Use `edit` to change what a post says and `become` to change what kind of post it is.
 
 ```sh
-bonsai log Loramipsum
+bonsai post edit Cool:last "Ut enim ad minim veniam."
 ```
 
 ```sh
-bonsai log Loramipsum -i
+bonsai post become Cool:last --info
+```
+
+Use `--info` or `-i` for information and `--warn` or `-w` for warnings. The same flags filter the log.
+
+```sh
+bonsai log Cool -i
+```
+
+### What happens to the numbers?
+
+Here’s the log **before** we delete the middle post.
+
+```text
+#1 "Lorem ipsum dolor sit amet."
+#2 "Consectetur adipiscing elit."
+#3 "Ut enim ad minim veniam."
 ```
 
 ```sh
-bonsai log Loramipsum -w
+bonsai post delete Cool:2
 ```
 
-Use a number, `first` or `last` to pick a post. The menu also lets you search by message. Each project can have up to 10,000 posts of up to 2,000 characters each.
-
-Fix the wording of post 3. It stays a warning.
+Say yes, then take another look.
 
 ```sh
-bonsai post edit Loramipsum:3 "Save draft.txt before upgrading."
+bonsai log Cool
 ```
 
-Once the upgrade saves drafts for you, change the text and turn the warning into information.
+Here’s the log **after**.
 
-```sh
-bonsai post edit Loramipsum:last "The upgrade now saves your draft."
+```text
+#1 "Lorem ipsum dolor sit amet."
+#2 "Ut enim ad minim veniam."
 ```
 
-```sh
-bonsai post become Loramipsum:last --info
-```
-
-Each command resolves `last` when it runs. If someone else is posting too, check the log and use the number you mean.
+> [!NOTE]
+> Filtering keeps the numbers. Deleting closes the gap. Check the log before your next numbered edit.
 
 ## Update a project
 
-Changed the sprite or rewritten a snippet? Save the file and run the update.
+Changed the sprite or rewritten an example? Save the file and update the project.
 
 ```sh
-bonsai update Loramipsum
+bonsai update Cool
 ```
 
-Post commands change the published log. Your local `change.json` stays as you left it. If you leave that file alone, an ordinary update keeps your published edits. If only the file changed, Bonsai imports it. If both changed, the menu asks you to choose and an unattended update stops.
+`bonsai post` changes the published log. Your local `change.json` stays as you left it. Leave that file alone and a regular update keeps your published edits. Change only the file and Bonsai imports it.
 
-**Keep the published posts** while updating the other files.
+If both changed, Bonsai asks which copy to keep. Without an interactive terminal, it stops. Run the update again with `--keep` or `--lack`.
 
-```sh
-bonsai update Loramipsum --keep
-```
-
-**Replace the posts** with the contents of `change.json`. With `--lack`, an empty array clears the entire published log.
+Suppose `Cool` lives in `./projects` and someone just posted a warning. **Keep the published posts** while you ship your fix to `bar.py`.
 
 ```sh
-bonsai update Loramipsum --lack
-```
-
-Publishing and updating take a folder path. The other project commands take the published name. Quote paths and names that contain spaces.
-
-```sh
-bonsai update "./My Projects/Loramipsum" --keep
+bonsai update ./projects/Cool --keep
 ```
 
 ```sh
-bonsai log Loramipsum
+bonsai log Cool --warn
 ```
 
-## Delete carefully
-
-Remove just the first post, or remove the published project with all its posts and files. Either way, your local folder stays put.
+Want the log from the folder instead? **Replace the published posts** with the ones in `change.json`.
 
 ```sh
-bonsai post delete Loramipsum:first
+bonsai update ./projects/Cool --lack
+```
+
+> [!WARNING]
+> With `--lack`, an empty array (`[]`) clears every published post.
+
+### A name with spaces
+
+The update needs the folder. The post just needs the name. For a project called **Egg Bacon**, quote the whole path, name or selector.
+
+```sh
+bonsai update "./projects/Egg Bacon" --keep
 ```
 
 ```sh
-bonsai delete Loramipsum
+bonsai post info "Egg Bacon" "Duis aute irure dolor."
 ```
 
-Both ask first and default to **No**. For unattended use, `--yes` or `-y` skips that prompt. Deleting a post closes the gap. Read the log again before choosing another number.
+```sh
+bonsai post edit "Egg Bacon:last" "Excepteur sint occaecat cupidatat non proident."
+```
 
-## Troubleshooting
+## Reference
 
-| What you see | What to check |
+| Command | What it does |
 |---|---|
-| `PGRST202` | The API couldn’t match the named function. Run the full website setup in the same project as `URL`. Check its function names and arguments if you maintain your own SQL. |
-| `PGRST106` | Check that the Data API exposes `public`. |
-| HTTP 404 without a database code | Check the project origin, Data API switch and route. A 404 alone doesn’t identify a missing function. |
-| HTTP 401 or 403 | Check the secret key belongs to that project and the setup finished granting permissions. |
-| A write timed out or the project changed | Check the published result before repeating the command. |
+| `bonsai` | Open the menu, including post search |
+| `bonsai welcome` | Check your setup without publishing anything |
+| `bonsai project Cool` | Publish a new folder |
+| `bonsai update Cool` | Update a project from its folder |
+| `bonsai update Cool --keep` | Update the files and keep the published posts |
+| `bonsai update Cool --lack` | Update the files and replace the posts from `change.json` |
+| `bonsai delete Cool` | Remove the published project, its files and its posts |
+| `bonsai log Cool` | Read all posts |
+| `bonsai log Cool --info` or `bonsai log Cool -i` | Read information posts |
+| `bonsai log Cool --warn` or `bonsai log Cool -w` | Read warnings |
+| `bonsai post info Cool "Lorem ipsum."` | Add information |
+| `bonsai post warn Cool "Dolor sit amet."` | Add a warning |
+| `bonsai post edit Cool:3 "Sed do eiusmod tempor."` | Rewrite post 3 |
+| `bonsai post become Cool:3 -w` | Turn post 3 into a warning |
+| `bonsai post delete Cool:3` | Delete post 3 and close the gap |
+| `bonsai doctor` | Check the Supabase connection |
+| `bonsai help`, `bonsai -h`, `bonsai --help` | Show the command guide |
+| `bonsai version`, `bonsai -v`, `bonsai --version` | Show the installed version |
 
-If the functions are installed but the API still can’t find them, run this in the Supabase SQL Editor.
+## Good to know
 
-```sql
-NOTIFY pgrst, 'reload schema';
-```
-
-Then run `bonsai doctor` again. If a later command fails, keep the function name, HTTP status and error code handy. Leave the key out.
+- `project` and `update` take a folder path. Other project commands take the published name.
+- Each project can have up to 10,000 posts of up to 2,000 characters each.
+- Both delete commands ask first and default to **No**. Add `--yes` or `-y` to skip the prompt. Your local folder stays put.
+- If someone changes a project while you’re editing it, Bonsai stops the write. Read the log again before choosing a post. If the connection drops during a write, check the published result before trying again.

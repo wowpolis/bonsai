@@ -9,7 +9,6 @@ import { dim, gold, mint } from './feedback.js'
 import { GuidanceError, projectArgument, reason } from './model.js'
 
 export const interactive = Boolean(process.stdin.isTTY && process.stdout.isTTY)
-export const done = (text) => console.log(`${mint('✓ Done')}  ${text}`)
 
 export function printLog(current, filter) {
   const rows = current.changes.filter((x) => !filter || x.kind === filter)
@@ -109,12 +108,13 @@ export async function menu() {
     ['become', 'Change post type'],
     ['remove', 'Delete post'],
     ['delete', 'Delete project'],
+    ['welcome', 'Welcome · Check setup'],
     ['doctor', 'Check connection'],
     ['help', 'Help'],
     ['version', 'Version'],
     ['quit', 'Exit']
   ])
-  if (['quit', 'help', 'version', 'doctor'].includes(action)) return { cmd: action }
+  if (['quit', 'help', 'version', 'welcome', 'doctor'].includes(action)) return { cmd: action }
   if (action === 'project' || action === 'update') {
     const folder = await input({ message: 'Project folder', required: true, theme })
     return parse([action, folder.trim().replace(/^(["'])(.*)\1$/, '$2')])

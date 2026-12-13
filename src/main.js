@@ -3,13 +3,13 @@ import { parse, position } from './commands.js'
 import { readProject } from './project.js'
 import { ConnectionError } from './connection.js'
 import { failure } from './rpc.js'
-import { cancelled, formatError } from './feedback.js'
+import { checkPng } from './runtime.js'
+import { cancelled, done, formatError } from './feedback.js'
 import { help, title } from './help.js'
 import {
   approved,
   connect,
   confirmationRequired,
-  done,
   interactive,
   menu,
   missingSettings,
@@ -23,9 +23,11 @@ function folderHint(cmd) {
 }
 
 async function execute(cmd, db, previous) {
-  if (cmd.cmd === 'doctor') {
+  if (cmd.cmd === 'welcome' || cmd.cmd === 'doctor') {
+    if (cmd.cmd === 'welcome') await checkPng()
     await db.check()
-    return done(`Connected to ${db.origin}. Project lookup works.`)
+    if (cmd.cmd === 'doctor') return done('You’re connected to Supabase.')
+    return done('You’re all set to publish projects and manage posts.', 'bonsai help')
   }
   const deleting = cmd.cmd === 'delete' || (cmd.cmd === 'post' && cmd.action === 'delete')
   const ask = deleting && !cmd.yes
@@ -42,19 +44,14 @@ async function execute(cmd, db, previous) {
     }
     if (cmd.cmd === 'delete') {
       await db.publish(current.name, current, { operation: 'delete' })
-      return done(`${current.name} deleted.`)
+      return done()
     }
     if (cmd.action === 'add' && current.total >= 10000) throw failure('full', cmd.name)
-    const index = await db.post(cmd, current, n)
-    const verb =
-      cmd.action === 'become'
-        ? `changed to ${cmd.kind === 'warn' ? 'a warning' : 'an info post'}`
-        : { add: 'added', edit: 'edited', delete: 'deleted' }[cmd.action]
-    return done(`${current.name} · #${index} ${verb}.`)
+    await db.post(cmd, current, n)
+    return done()
   }
   if (cmd.cmd === 'update' && !current) throw failure('missing', cmd.name)
   const payload = await readProject(cmd.folder)
-  if (interactive) console.log(`  ${cmd.name}  ·  ${payload.repo}  ·  ${payload.package}`)
   let result = await db.publish(cmd.name, current, { operation: cmd.cmd, payload, mode: cmd.mode })
   if (result === 'diverged' && interactive) {
     const mode = await resolveLog()
@@ -62,8 +59,7 @@ async function execute(cmd, db, previous) {
     result = await db.publish(cmd.name, current, { operation: 'update', payload, mode })
   }
   if (result === 'diverged') throw failure(result, cmd.name, folderHint(cmd))
-  const verb = cmd.cmd === 'update' ? 'updated' : 'published'
-  done(`${cmd.name} ${verb}.${result === 'retained' ? ' Kept the published posts.' : ''}`)
+  done()
 }
 
 export async function main(args) {
@@ -82,7 +78,6 @@ export async function main(args) {
           continue
         }
         db ??= connect()
-        if (cmd.cmd !== 'doctor') console.log(`  ${db.origin}`)
         if (cmd.cmd === 'pick') {
           const log = await db.read(cmd.name, true)
           if (!log) throw failure('missing', cmd.name)

@@ -1,6 +1,6 @@
 {
   "name": "wowpolis-bonsai",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Publish Wowpolis projects and manage their changelogs from your terminal.",
   "private": true,
   "type": "module",
@@ -20,6 +20,7 @@
     "@inquirer/input": "6.0.0",
     "@inquirer/search": "5.0.0",
     "@inquirer/select": "6.0.0",
+    "semver": "7.8.6",
     "sharp": "0.35.6"
   }
 }
